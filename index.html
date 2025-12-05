@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smile Selfie Capture</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; text-align: center; padding: 20px; }
+    video, canvas { width: 480px; height: 360px; border-radius: 10px; border: 3px solid #333; }
+    #status { font-size: 1.4em; margin-top: 15px; font-weight: bold; }
+    button { padding: 10px 20px; font-size: 1em; margin-top: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Smile Selfie Capture 😄</h1>
+  <video id="video" autoplay></video>
+  <canvas id="canvas" style="display:none"></canvas>
+  <div id="status">Loading camera...</div>
+  <button id="startBtn">Start Detection</button>
+
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const statusText = document.getElementById("status");
+    const startBtn = document.getElementById("startBtn");
+    let streaming = false;
+
+    startBtn.onclick = () => {
+      if (streaming) return;
+      streaming = true;
+      startBtn.style.display = "none";
+      initCamera();
+    };
+
+    function initCamera() {
+      navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+          video.srcObject = stream;
+          statusText.innerText = "Smile to capture...";
+
+          // Start sending frames to backend Flask server
+          sendFramesToServer();
+        })
+        .catch(err => {
+          statusText.innerText = "Camera access denied!";
+        });
+    }
+
+    function sendFramesToServer() {
+      const ctx = canvas.getContext("2d");
+
+      setInterval(() => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(blob => {
+          const formData = new FormData();
+          formData.append("frame", blob, "frame.jpg");
+
+          fetch("/detect_smile", {
+            method: "POST",
+            body: formData
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data.smile) {
+              statusText.innerText = "Smile Detected! Selfie Saved ✔";
+            } else {
+              statusText.innerText = "Please Smile 🙂";
+            }
+          });
+        }, "image/jpeg");
+      }, 300);
+    }
+  </script>
+</body>
+</html>
